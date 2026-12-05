@@ -38,3 +38,5 @@ jobs:
         run: python -m unittest parser.test_normalize -v
       - name: Run aggregator tests
         run: python -m unittest aggregator.test_aggregator -v
+      - name: Run highlight tests
+        run: python -m unittest api.test_highlight_store api.test_highlight_video -v

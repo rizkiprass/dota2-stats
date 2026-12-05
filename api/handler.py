@@ -290,6 +290,10 @@ def lambda_handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
     if method == "OPTIONS":
         return _response(event, 204, None)
 
+    if path.rstrip("/") == "/highlights" or path.startswith("/highlights/"):
+        import highlights
+        return highlights.dispatch(event, method, path.rstrip("/"), s3, _response, _error, _authorized)
+
     if not _authorized(event):
         return _error(event, 401, "unauthorized", "Upload password is missing or incorrect.")
 

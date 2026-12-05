@@ -9,8 +9,19 @@
 # accepted upload still runs the normal raw/ -> parsed/ -> stats/ pipeline.
 
 data "archive_file" "upload_api" {
-  type        = "zip"
-  source_file = "${path.module}/../api/handler.py"
+  type = "zip"
+  source {
+    content  = file("${path.module}/../api/handler.py")
+    filename = "handler.py"
+  }
+  source {
+    content  = file("${path.module}/../api/highlights.py")
+    filename = "highlights.py"
+  }
+  source {
+    content  = file("${path.module}/../api/highlight_store.py")
+    filename = "highlight_store.py"
+  }
   output_path = "${path.module}/upload-api.zip"
 }
 
@@ -102,6 +113,7 @@ resource "aws_lambda_function" "upload_api" {
 
   environment {
     variables = {
+      HIGHLIGHT_BUCKET = var.highlight_worker_image_uri == "" ? "" : aws_s3_bucket.highlights.bucket
       REPLAY_BUCKET    = aws_s3_bucket.replay_data.bucket
       UPLOAD_TOKEN     = var.upload_token
       MAX_UPLOAD_BYTES = tostring(var.upload_api_max_upload_mb * 1024 * 1024)

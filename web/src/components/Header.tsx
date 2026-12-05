@@ -149,6 +149,10 @@ export function Header({ stats }: { stats: Stats }) {
               <Icon name="clock" />
               <span className="nav-label">History</span>
             </Link>
+            <Link to="/highlights" aria-label="Highlights" activeProps={{ className: "active" }} onClick={closeDrawer}>
+              <Icon name="sparkles" />
+              <span className="nav-label">Highlights</span>
+            </Link>
             <Link to="/leaderboards" aria-label="Leaders" activeProps={{ className: "active" }} onClick={closeDrawer}>
               <Icon name="trophy" />
               <span className="nav-label">Leaders</span>

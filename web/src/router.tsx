@@ -59,7 +59,13 @@ const heroRoute = createRoute({
   component: lazyRouteComponent(() => import("./components/HeroDetail"), "HeroDetail"),
 });
 
-const routeTree = rootRoute.addChildren([indexRoute, playerRoute, heroRoute, leaderboardsRoute, recordsRoute, leaderboardRoute, matchesRoute, matchDetailRoute]);
+const highlightsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/highlights",
+  component: lazyRouteComponent(() => import("./components/Highlights"), "Highlights"),
+});
+
+const routeTree = rootRoute.addChildren([highlightsRoute, indexRoute, playerRoute, heroRoute, leaderboardsRoute, recordsRoute, leaderboardRoute, matchesRoute, matchDetailRoute]);
 
 export const router = createRouter({ routeTree, defaultPreload: "intent" });
 
