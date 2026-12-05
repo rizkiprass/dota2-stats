@@ -1,5 +1,6 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { Link } from "@tanstack/react-router";
+import { HighlightTeaser } from "./HighlightTeaser";
 import { Tile, Icon, HeroLink, PlayerAvatar, PlayerName, useCountUp } from "./ui";
 import { fmtDuration, fmtInt, fmtNum, fmtPct } from "../lib/format";
 import { heroCropUrl, heroPortraitUrl } from "../lib/heroes";
@@ -575,6 +576,7 @@ export function Summary({ stats }: { stats: Stats }) {
         <MostToxicPlayer stats={stats} />
         <HighestWinRatePlayer stats={stats} />
       </div>
+      <HighlightTeaser />
       <RoleLeaders stats={stats} />
       <div className="bento">
         <MatchesCard stats={stats} />
