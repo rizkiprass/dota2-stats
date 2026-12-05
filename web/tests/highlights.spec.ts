@@ -1,16 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { execFileSync } from "node:child_process";
-import { readFileSync, unlinkSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { readFileSync } from "node:fs";
 
 const id = "0123456789abcdef0123456789abcdef";
 test.skip(process.env.VITE_UPLOAD_API_URL !== "http://localhost:4173/mock", "Requires the mock highlight API build.");
 test("upload publishes a video that can be played", async ({ page }) => {
-  const path = join(tmpdir(), `highlight-${process.pid}.mp4`);
-  execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "color=size=64x64:rate=5", "-t", "1", "-c:v", "libx264", "-pix_fmt", "yuv420p", path]);
-  const video = readFileSync(path);
-  unlinkSync(path);
+  const video = readFileSync(new URL("./fixtures/highlight.mp4", import.meta.url));
   let uploaded = false;
   await page.route("**/mock/highlights**", async (route) => {
     const request = route.request();
@@ -33,12 +27,18 @@ test("upload publishes a video that can be played", async ({ page }) => {
     await route.fulfill({ status: 200, contentType: "video/mp4", body: video });
   });
   await page.goto("/highlights");
+  await page.getByText("Share a highlight", { exact: true }).click();
   await page.getByLabel("Title").fill("Epic moment");
   await page.getByLabel("Video", { exact: true }).setInputFiles({ name: "clip.mp4", mimeType: "video/mp4", buffer: video });
+  await expect(page.getByLabel("Video preview")).toBeVisible();
   await page.getByLabel("Replay upload password").fill("shared password");
   await page.getByRole("button", { name: "Upload highlight" }).click();
   await expect(page.getByText("Highlight published.")).toBeVisible({ timeout: 15000 });
+  await page.getByText("Share a highlight", { exact: true }).click();
   await page.screenshot({ path: "/tmp/highlights-review.png", fullPage: true });
   await page.getByRole("button", { name: "Play Epic moment" }).click();
   await expect.poll(() => page.locator("video").evaluate((element: HTMLVideoElement) => element.readyState)).toBeGreaterThan(1);
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.getByText("Share a highlight", { exact: true }).click();
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 });

@@ -10,6 +10,7 @@ export function Highlights() {
   const [title, setTitle] = useState("");
   const [token, setToken] = useState(getStoredToken() ?? "");
   const [file, setFile] = useState<File | null>(null);
+  const [fileInputKey, setFileInputKey] = useState(0);
   const [preview, setPreview] = useState("");
   const [busy, setBusy] = useState(false);
   const [playing, setPlaying] = useState<string | null>(null);
@@ -53,7 +54,7 @@ export function Highlights() {
         if (!check.ok) throw new Error("Could not check processing status.");
         const result = await check.json() as { status: string; error?: string };
         if (result.status === "failed") throw new Error(result.error ?? "Video could not be processed.");
-        if (result.status === "published") { await refresh(); setMessage("Highlight published."); setTitle(""); setFile(null); return; }
+        if (result.status === "published") { await refresh(); setMessage("Highlight published."); setTitle(""); setFile(null); setFileInputKey((key) => key + 1); return; }
       }
       setMessage("Still processing. Refresh the gallery later.");
     } catch (error) { setMessage(error instanceof Error ? error.message : "Upload failed."); }
@@ -61,17 +62,20 @@ export function Highlights() {
   }
   return <main className="wrap"><div className="board-head"><h1 className="board-title">Highlights</h1><p className="board-blurb">The moments worth watching again.</p></div>
     {!API ? <p>Highlights are not configured.</p> : <>
-      <form className="card highlight-form" onSubmit={(event) => void submit(event)}><h2>Share a highlight</h2><p>MP4, up to 60 seconds and 50 MB.</p>
+      <details className="highlight-upload">
+      <summary>Share a highlight</summary>
+      <form className="card highlight-form" onSubmit={(event) => void submit(event)}><p>MP4, up to 60 seconds and 50 MB.</p>
         <label>Title<input required maxLength={120} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
-        <label>Video<input required type="file" accept="video/mp4,.mp4" onChange={(event) => setFile(event.target.files?.[0] ?? null)} /></label>
+        <label>Video<input key={fileInputKey} required type="file" accept="video/mp4,.mp4" onChange={(event) => setFile(event.target.files?.[0] ?? null)} /></label>
         {preview && <video className="highlight-preview" controls preload="metadata" src={preview} aria-label="Video preview" />}
         <label>Replay upload password<input required type="password" value={token} onChange={(event) => setToken(event.target.value)} /></label>
         <button type="submit" disabled={busy}>{busy ? "Working…" : "Upload highlight"}</button>
       </form>
+      </details>
       {message && <p role="status">{message}</p>}
       <div className="highlight-grid">{clips.map((clip) => <article className="card highlight-card" key={clip.id}>
         {playing === clip.id ? <video controls autoPlay playsInline preload="none" src={`/videos/${clip.id}.mp4`} /> : <button type="button" className="highlight-play" onClick={() => setPlaying(clip.id)} aria-label={`Play ${clip.title}`}>▶</button>}
-        <h2>{clip.title}</h2><p>{Math.ceil(clip.duration)} seconds · {new Date(clip.created_at * 1000).toLocaleDateString()}</p>
+        <h2>{clip.title}</h2><p>{Math.ceil(clip.duration)} {Math.ceil(clip.duration) === 1 ? "second" : "seconds"} · {new Date(clip.created_at * 1000).toLocaleDateString()}</p>
       </article>)}</div>
       {!clips.length && <p>No highlights yet.</p>}
     </>}
