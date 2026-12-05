@@ -3,6 +3,23 @@ import { readFileSync } from "node:fs";
 
 const id = "0123456789abcdef0123456789abcdef";
 test.skip(process.env.VITE_UPLOAD_API_URL !== "http://localhost:4173/mock", "Requires the mock highlight API build.");
+test("home shows recent videos before role spotlight", async ({ page }) => {
+  const clips = Array.from({ length: 4 }, (_, index) => ({ id: `${index}`.repeat(32), title: `Highlight ${index + 1}`, duration: 10, created_at: 1700000000 - index }));
+  await page.route("**/mock/highlights", (route) => route.fulfill({ json: { highlights: clips } }));
+  await page.goto("/");
+  const section = page.getByRole("region", { name: "Video highlights" });
+  await expect(section.getByRole("button", { name: "Play Highlight 1" })).toBeVisible();
+  await expect(section.getByRole("button")).toHaveCount(3);
+  await expect(section.getByText("Highlight 4")).toHaveCount(0);
+  expect(await section.evaluate((element) => !!(element.compareDocumentPosition(document.querySelector(".role-highlights")!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+  await section.getByRole("button", { name: "Play Highlight 1" }).click();
+  await expect(section.locator("video")).toHaveAttribute("src", `/videos/${clips[0].id}.mp4`);
+  await page.setViewportSize({ width: 360, height: 800 });
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  await section.getByRole("link", { name: "All highlights" }).click();
+  await expect(page).toHaveURL(/\/highlights$/);
+});
+
 test("upload publishes a video that can be played", async ({ page }) => {
   const video = readFileSync(new URL("./fixtures/highlight.mp4", import.meta.url));
   let uploaded = false;

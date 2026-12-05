@@ -7180,8 +7180,12 @@ a.match-sub {
 .highlight-form button { justify-self: start; padding: 10px 16px; background: var(--accent); color: white; border: 0; border-radius: 8px; cursor: pointer; }
 .highlight-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 16px; }
 .highlight-card { padding: 16px; min-width: 0; }
-.highlight-card h2 { margin: 12px 0 4px; font-size: 1rem; font-weight: 700; }
+.highlight-card h2, .highlight-card h3 { margin: 12px 0 4px; font-size: 1rem; font-weight: 700; overflow-wrap: anywhere; }
 .highlight-card p { color: var(--text-2); font-size: 0.875rem; }
 .highlight-card video, .highlight-play { width: 100%; aspect-ratio: 16 / 9; background: var(--bg); border: 0; border-radius: 12px; }
 .highlight-preview { width: min(100%, 480px); aspect-ratio: 16 / 9; background: var(--bg); border-radius: 12px; }
 .highlight-play { color: var(--text); font-size: 2rem; cursor: pointer; }
+.home-highlights { margin: 26px 0; }
+.home-highlights .recent-head { margin-bottom: 16px; }
+.home-highlights-status { color: var(--text-2); }
+.highlight-play:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
