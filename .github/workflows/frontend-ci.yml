@@ -41,6 +41,10 @@ jobs:
         run: npx playwright install --with-deps chromium
       - run: npm run build
       - run: PW_WORKERS=1 npm run test:ui
+      - name: Test highlight upload and playback
+        run: |
+          VITE_UPLOAD_API_URL=http://localhost:4173/mock npm run build
+          VITE_UPLOAD_API_URL=http://localhost:4173/mock PW_WORKERS=1 npx playwright test tests/highlights.spec.ts
       - name: Upload UI diagnostics
         if: ${{ failure() }}
         uses: actions/upload-artifact@v4

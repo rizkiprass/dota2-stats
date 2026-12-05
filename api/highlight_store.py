@@ -77,11 +77,36 @@ class HighlightStore:
 
         return self.update(change)
 
-    def publish(self, clip_id: str, duration: float):
+    def claim(self, clip_id: str, owner: str, allow_failed: bool = False):
+        now = int(time.time())
+
+        def change(manifest):
+            entry = manifest["reservations"].get(clip_id)
+            if not entry or (entry.get("status") == "failed" and not allow_failed):
+                return False
+            if entry.get("lease_until", 0) > now:
+                return False
+            entry.update(lease_owner=owner, lease_until=now + 300)
+            return True
+
+        return self.update(change)
+
+    def release(self, clip_id: str, owner: str):
+        def change(manifest):
+            entry = manifest["reservations"].get(clip_id)
+            if entry and entry.get("lease_owner") == owner:
+                entry.pop("lease_owner", None)
+                entry.pop("lease_until", None)
+        self.update(change)
+
+    def publish(self, clip_id: str, duration: float, owner: str | None = None):
         def change(manifest):
             if clip_id in manifest["clips"]:
                 return manifest["clips"][clip_id]
-            reservation = manifest["reservations"].pop(clip_id)
+            reservation = manifest["reservations"][clip_id]
+            if owner is not None and reservation.get("lease_owner") != owner:
+                raise ConflictError("Highlight reservation is owned by another worker")
+            del manifest["reservations"][clip_id]
             clip = {"id": clip_id, "title": reservation["title"],
                     "size": reservation["size"], "duration": duration,
                     "created_at": reservation["created_at"]}

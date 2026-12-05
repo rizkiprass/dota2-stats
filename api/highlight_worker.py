@@ -3,6 +3,7 @@ import os
 import re
 import tempfile
 import time
+import uuid
 from urllib.parse import unquote_plus
 
 import boto3
@@ -15,13 +16,10 @@ s3 = boto3.client("s3")
 BUCKET = os.environ["HIGHLIGHT_BUCKET"]
 
 
-def process(clip_id):
-    store = HighlightStore(s3, BUCKET)
+def process_claimed(store, clip_id, owner):
     manifest, _ = store.read()
-    if clip_id in manifest["clips"]:
-        return
     reservation = manifest["reservations"].get(clip_id)
-    if not reservation:
+    if not reservation or reservation.get("lease_owner") != owner:
         return
     source = f"pending/{clip_id}.mp4"
     with tempfile.TemporaryDirectory() as directory:
@@ -34,7 +32,7 @@ def process(clip_id):
         except InvalidHighlight as exc:
             def reject(current):
                 entry = current["reservations"].get(clip_id)
-                if entry:
+                if entry and entry.get("lease_owner") == owner:
                     entry.update(status="failed", error=str(exc))
             store.update(reject)
             return
@@ -42,8 +40,19 @@ def process(clip_id):
                        CopySource={"Bucket": BUCKET, "Key": source},
                        ContentType="video/mp4", CacheControl="public, max-age=31536000, immutable",
                        MetadataDirective="REPLACE")
-        store.publish(clip_id, video["duration"])
+        store.publish(clip_id, video["duration"], owner)
         s3.delete_object(Bucket=BUCKET, Key=source)
+
+
+def process(clip_id):
+    store = HighlightStore(s3, BUCKET)
+    owner = uuid.uuid4().hex
+    if not store.claim(clip_id, owner):
+        return
+    try:
+        process_claimed(store, clip_id, owner)
+    finally:
+        store.release(clip_id, owner)
 
 
 def lambda_handler(event, context):
@@ -58,28 +67,31 @@ def lambda_handler(event, context):
 
 
 def cleanup():
-    """Process completed uploads and release expired, unused reservations.
-
-    Lambda concurrency is limited to one, so cleanup cannot race a worker.
-    """
+    """Retry completed uploads and release expired, unused reservations."""
     store = HighlightStore(s3, BUCKET)
     manifest, _ = store.read()
     now = int(time.time())
     for clip_id, item in manifest["reservations"].items():
         if item["expires_at"] > now:
             continue
-        if item.get("status") != "failed":
-            try:
-                s3.head_object(Bucket=BUCKET, Key=f"pending/{clip_id}.mp4")
-            except ClientError as error:
-                if error.response["Error"]["Code"] not in ("404", "NoSuchKey", "NotFound"):
-                    raise
-            else:
-                process(clip_id)
-                continue
-        s3.delete_object(Bucket=BUCKET, Key=f"pending/{clip_id}.mp4")
-        def remove(current):
-            existing = current["reservations"].get(clip_id)
-            if existing and existing["expires_at"] <= now:
-                del current["reservations"][clip_id]
-        store.update(remove)
+        owner = uuid.uuid4().hex
+        if not store.claim(clip_id, owner, allow_failed=True):
+            continue
+        try:
+            if item.get("status") != "failed":
+                try:
+                    s3.head_object(Bucket=BUCKET, Key=f"pending/{clip_id}.mp4")
+                except ClientError as error:
+                    if error.response["Error"]["Code"] not in ("404", "NoSuchKey", "NotFound"):
+                        raise
+                else:
+                    process_claimed(store, clip_id, owner)
+                    continue
+            s3.delete_object(Bucket=BUCKET, Key=f"pending/{clip_id}.mp4")
+            def remove(current):
+                entry = current["reservations"].get(clip_id)
+                if entry and entry.get("lease_owner") == owner and entry["expires_at"] <= now:
+                    del current["reservations"][clip_id]
+            store.update(remove)
+        finally:
+            store.release(clip_id, owner)

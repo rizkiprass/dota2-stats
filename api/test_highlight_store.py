@@ -19,7 +19,7 @@ except ModuleNotFoundError:
     sys.modules.setdefault("botocore", botocore)
     sys.modules.setdefault("botocore.exceptions", exceptions)
 
-from api.highlight_store import HighlightStore, QuotaExceeded
+from api.highlight_store import ConflictError, HighlightStore, QuotaExceeded
 
 
 class FakeS3:
@@ -65,6 +65,18 @@ class HighlightStoreTests(unittest.TestCase):
         self.s3.conflicts = 2
         clip_id = self.store.reserve("Epic", 20)
         self.assertIn(clip_id, self.store.read()[0]["reservations"])
+
+    def test_only_one_worker_can_claim_a_reservation(self):
+        clip_id = self.store.reserve("Epic", 20)
+        with patch("api.highlight_store.time.time", return_value=1000):
+            self.assertTrue(self.store.claim(clip_id, "worker-a"))
+            self.assertFalse(self.store.claim(clip_id, "worker-b"))
+            self.store.release(clip_id, "worker-b")
+            self.assertFalse(self.store.claim(clip_id, "worker-b"))
+        with patch("api.highlight_store.time.time", return_value=1301):
+            self.assertTrue(self.store.claim(clip_id, "worker-b"))
+            with self.assertRaises(ConflictError):
+                self.store.publish(clip_id, 1, "worker-a")
 
 
 if __name__ == "__main__":

@@ -550,8 +550,9 @@ docker build --provenance=false --sbom=false --platform linux/amd64 \
 ```
 
 The ECR repository must exist before pushing the image. After pushing it, set
-`highlight_worker_image_uri` to its immutable image digest before planning the
-worker resources. An empty value keeps highlight uploads disabled. Audit the
+`highlight_worker_image_uri` explicitly to its immutable image digest before
+planning the worker resources. Supply an empty value only while bootstrapping
+the repository, as it disables and removes the worker resources. Audit the
 Terraform plan against the existing remote state before any apply, including
 unrelated resource changes. Deploy the frontend using the existing manual
 workflow after the backend is available.

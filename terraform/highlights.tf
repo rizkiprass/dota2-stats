@@ -62,9 +62,8 @@ resource "aws_ecr_repository" "highlight_worker" {
 }
 
 variable "highlight_worker_image_uri" {
-  description = "Full image URI for the highlight worker. Build and push the image before applying."
+  description = "Full image URI for the highlight worker. Set explicitly to an empty string only when bootstrapping ECR."
   type        = string
-  default     = ""
 }
 
 resource "aws_iam_role" "highlight_worker" {
@@ -88,15 +87,14 @@ resource "aws_cloudwatch_log_group" "highlight_worker" {
   retention_in_days = 30
 }
 resource "aws_lambda_function" "highlight_worker" {
-  count                          = var.highlight_worker_image_uri == "" ? 0 : 1
-  function_name                  = "${var.project_name}-highlight-worker"
-  role                           = aws_iam_role.highlight_worker.arn
-  package_type                   = "Image"
-  image_uri                      = var.highlight_worker_image_uri
-  architectures                  = ["x86_64"]
-  memory_size                    = 512
-  timeout                        = 180
-  reserved_concurrent_executions = 1
+  count         = var.highlight_worker_image_uri == "" ? 0 : 1
+  function_name = "${var.project_name}-highlight-worker"
+  role          = aws_iam_role.highlight_worker.arn
+  package_type  = "Image"
+  image_uri     = var.highlight_worker_image_uri
+  architectures = ["x86_64"]
+  memory_size   = 512
+  timeout       = 180
   environment { variables = { HIGHLIGHT_BUCKET = aws_s3_bucket.highlights.bucket } }
   depends_on = [aws_cloudwatch_log_group.highlight_worker, aws_iam_role_policy.highlight_worker, aws_iam_role_policy_attachment.highlight_worker_logs]
 }
