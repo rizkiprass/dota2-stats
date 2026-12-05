@@ -93,6 +93,23 @@ resource "aws_cloudfront_distribution" "dashboard" {
     origin_access_control_id = aws_cloudfront_origin_access_control.dashboard.id
   }
 
+  origin {
+    domain_name              = aws_s3_bucket.highlights.bucket_regional_domain_name
+    origin_id                = "s3-highlights"
+    origin_access_control_id = aws_cloudfront_origin_access_control.dashboard.id
+  }
+
+  ordered_cache_behavior {
+    path_pattern               = "/videos/*"
+    target_origin_id           = "s3-highlights"
+    viewer_protocol_policy     = "redirect-to-https"
+    allowed_methods            = ["GET", "HEAD", "OPTIONS"]
+    cached_methods             = ["GET", "HEAD"]
+    compress                   = false
+    cache_policy_id            = data.aws_cloudfront_cache_policy.caching_optimized.id
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.dashboard.id
+  }
+
   # App shell and other files.
   default_cache_behavior {
     target_origin_id           = "s3-dashboard"

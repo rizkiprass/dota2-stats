@@ -1,0 +1,5 @@
+# ffprobe is bundled with its libraries in this Lambda-compatible image.
+FROM public.ecr.aws/lambda/python:3.13
+COPY --from=mwader/static-ffmpeg:7.1 /ffprobe /usr/local/bin/ffprobe
+COPY highlight_worker.py highlight_store.py highlight_video.py ${LAMBDA_TASK_ROOT}/
+CMD ["highlight_worker.lambda_handler"]

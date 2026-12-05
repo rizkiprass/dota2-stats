@@ -533,3 +533,30 @@ The parser now extracts selected advanced telemetry (economy, damage, wards,
 stuns, early positions, and role signals). Full timelines and raw combat-log
 visualization remain out of scope. There are no player accounts — the upload
 password is a shared gate, not authentication.
+
+## Video highlights
+
+Highlights use a separate private S3 bucket and the existing CloudFront distribution.
+Uploads require the replay password and are limited to MP4/H.264, 60 seconds and
+50 MiB. The gallery is public. The manifest reserves up to 10 GB, including
+pending uploads. An hourly cleanup retries completed uploads and removes expired
+reservations. Pending S3 objects also expire after two days.
+
+The worker requires an amd64 Lambda image. Build it from the repository root:
+
+```bash
+docker build --provenance=false --sbom=false --platform linux/amd64 \
+  -f api/Dockerfile.highlights -t dota-highlight-worker:local api
+```
+
+The ECR repository must exist before pushing the image. After pushing it, set
+`highlight_worker_image_uri` to its immutable image digest before planning the
+worker resources. An empty value keeps highlight uploads disabled. Audit the
+Terraform plan against the existing remote state before any apply, including
+unrelated resource changes. Deploy the frontend using the existing manual
+workflow after the backend is available.
+
+An administrator can reclaim space by deleting a published highlight with
+`python3 api/highlight_admin.py --bucket <highlight-bucket> <highlight-id>`.
+CloudFront caches video URLs, so deletion from the gallery and S3 does not
+immediately revoke cached copies.
