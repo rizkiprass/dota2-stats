@@ -39,6 +39,11 @@ ROWS=$(( (${#tiles[@]} + COLS - 1) / COLS ))
 pct() { awk -v c="$1" -v n="$2" 'BEGIN { if (n <= 1 || c == 0) print "0"; else printf "%.4g%%\n", c / (n - 1) * 100 }'; }
 {
   cat <<EOF
+/**
+ * Sprite Usage:
+ * <span class="dms hero_code"></span>
+ */
+
 @layer components {
   .dms {
     background-image: url("./minimap-sprite.png");

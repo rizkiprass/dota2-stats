@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./assets/minimap-sprite.css";
 
 /* ------------------------------------------------------------------ */
 /* Design tokens (Tailwind v4 theme). Exposed as utilities, e.g.      */
@@ -7104,11 +7105,13 @@ a.match-sub {
   border: 1px solid rgba(255, 255, 255, 0.08);
   overflow: hidden;
 }
+
 .overview-banner img {
   display: block;
   width: 100%;
   height: auto;
 }
+
 .overview-banner-title {
   position: absolute;
   top: 12px;
@@ -7123,6 +7126,7 @@ a.match-sub {
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8);
   pointer-events: none;
 }
+
 .overview-banner-date {
   position: absolute;
   right: 18px;
@@ -7134,18 +7138,17 @@ a.match-sub {
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8);
   pointer-events: none;
 }
+
 .overview-banner::after {
   content: "";
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(
-    to right,
-    rgba(0, 0, 0, 0.7) 0%,
-    transparent 15%,
-    transparent 85%,
-    rgba(0, 0, 0, 0.7) 100%
-  );
+  background: linear-gradient(to right,
+      rgba(0, 0, 0, 0.7) 0%,
+      transparent 15%,
+      transparent 85%,
+      rgba(0, 0, 0, 0.7) 100%);
 }
 
 .banner-lightbox {
@@ -7159,6 +7162,7 @@ a.match-sub {
   background: rgba(0, 0, 0, 0.85);
   cursor: zoom-out;
 }
+
 .banner-lightbox img {
   margin: auto;
   width: 90vw;
@@ -7167,25 +7171,115 @@ a.match-sub {
   cursor: zoom-in;
   transition: width 0.2s ease;
 }
+
 .banner-lightbox img.zoomed {
   width: 220vw;
   cursor: zoom-out;
 }
 
-.highlight-upload { margin: 24px 0; }
-.highlight-upload summary { cursor: pointer; color: var(--text); font-weight: 700; }
-.highlight-form { display: grid; gap: 12px; padding: 24px; margin-top: 16px; }
-.highlight-form label { display: grid; gap: 6px; min-width: 0; color: var(--text-2); }
-.highlight-form input { width: 100%; min-width: 0; padding: 10px; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 12px; }
-.highlight-form button { justify-self: start; padding: 10px 16px; background: var(--accent); color: white; border: 0; border-radius: 8px; cursor: pointer; }
-.highlight-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 16px; }
-.highlight-card { padding: 16px; min-width: 0; }
-.highlight-card h2, .highlight-card h3 { margin: 12px 0 4px; font-size: 1rem; font-weight: 700; overflow-wrap: anywhere; }
-.highlight-card p { color: var(--text-2); font-size: 0.875rem; }
-.highlight-card video, .highlight-play { width: 100%; aspect-ratio: 16 / 9; background: var(--bg); border: 0; border-radius: 12px; }
-.highlight-preview { width: min(100%, 480px); aspect-ratio: 16 / 9; background: var(--bg); border-radius: 12px; }
-.highlight-play { color: var(--text); font-size: 2rem; cursor: pointer; }
-.home-highlights { margin: 26px 0; }
-.home-highlights .recent-head { margin-bottom: 16px; }
-.home-highlights-status { color: var(--text-2); }
-.highlight-play:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.highlight-upload {
+  margin: 24px 0;
+}
+
+.highlight-upload summary {
+  cursor: pointer;
+  color: var(--text);
+  font-weight: 700;
+}
+
+.highlight-form {
+  display: grid;
+  gap: 12px;
+  padding: 24px;
+  margin-top: 16px;
+}
+
+.highlight-form label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  color: var(--text-2);
+}
+
+.highlight-form input {
+  width: 100%;
+  min-width: 0;
+  padding: 10px;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.highlight-form button {
+  justify-self: start;
+  padding: 10px 16px;
+  background: var(--accent);
+  color: white;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.highlight-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 16px;
+}
+
+.highlight-card {
+  padding: 16px;
+  min-width: 0;
+}
+
+.highlight-card h2,
+.highlight-card h3 {
+  margin: 12px 0 4px;
+  font-size: 1rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.highlight-card p {
+  color: var(--text-2);
+  font-size: 0.875rem;
+}
+
+.highlight-card video,
+.highlight-play {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: var(--bg);
+  border: 0;
+  border-radius: 12px;
+}
+
+.highlight-preview {
+  width: min(100%, 480px);
+  aspect-ratio: 16 / 9;
+  background: var(--bg);
+  border-radius: 12px;
+}
+
+.highlight-play {
+  color: var(--text);
+  font-size: 2rem;
+  cursor: pointer;
+}
+
+.home-highlights {
+  margin: 26px 0;
+}
+
+.home-highlights .recent-head {
+  margin-bottom: 16px;
+}
+
+.home-highlights-status {
+  color: var(--text-2);
+}
+
+.highlight-play:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
