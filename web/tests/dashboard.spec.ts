@@ -101,6 +101,66 @@ test("mobile dashboard renders and captures", async ({ page }) => {
   expect(errors.consoleErrors, "no console errors").toEqual([]);
 });
 
+test("homepage trophy leaders shows the top five and links to the full case", async ({ page }) => {
+  await page.route("**/stats.json", async (route) => {
+    const response = await route.fetch();
+    const stats = await response.json();
+    const template = Object.values(stats.players)[0] as Record<string, unknown>;
+    const fields = ["best_win_streak", "best_win_assists", "best_deathless_victory", "best_slayer", "best_farm_machine", "best_golden_hoard", "best_healer", "best_disabler"];
+    const medals = [
+      { best_win_streak: 9, best_win_assists: 40, best_slayer: 25 },
+      { best_win_streak: 9, best_win_assists: 40, best_slayer: 19 },
+      { best_win_streak: 9 },
+      { best_win_streak: 6, best_win_assists: 32 },
+      { best_win_streak: 6 },
+      { best_win_streak: 5 },
+    ];
+    stats.players = Object.fromEntries(medals.map((record, index) => [String(index + 1), {
+      ...template,
+      player_name: `Medal leader ${index + 1}`,
+      ...Object.fromEntries(fields.map((field) => [field, 0])),
+      ...record,
+    }]));
+    await route.fulfill({ response, json: stats });
+  });
+
+  await gotoDashboard(page);
+  const card = page.getByRole("article", { name: "Trophy leaders" });
+  await expect(card).toBeVisible();
+  const rows = card.locator("tbody tr");
+  await expect(rows).toHaveCount(5);
+  await expect(rows.locator(".player-link")).toHaveText([
+    "Medal leader 1",
+    "Medal leader 2",
+    "Medal leader 3",
+    "Medal leader 4",
+    "Medal leader 5",
+  ]);
+  await expect(rows.first().locator(".player-link")).toHaveAttribute("href", "/player/1");
+  await expect(card.getByRole("link", { name: "View full trophy case" })).toHaveAttribute("href", "/trophy-case");
+  await card.getByRole("link", { name: "View full trophy case" }).click();
+  await expect(page).toHaveURL(/\/trophy-case$/);
+  await expect(page.getByRole("heading", { name: "Trophy case" })).toBeVisible();
+});
+
+test("homepage trophy leaders keeps its full-case link when there are no medals", async ({ page }) => {
+  await page.route("**/stats.json", async (route) => {
+    const response = await route.fetch();
+    const stats = await response.json();
+    const fields = ["best_win_streak", "best_win_assists", "best_deathless_victory", "best_slayer", "best_farm_machine", "best_golden_hoard", "best_healer", "best_disabler"];
+    for (const player of Object.values(stats.players) as Array<Record<string, number>>) {
+      for (const field of fields) player[field] = 0;
+    }
+    await route.fulfill({ response, json: stats });
+  });
+
+  await gotoDashboard(page);
+  const card = page.getByRole("article", { name: "Trophy leaders" });
+  await expect(card.getByText("No medals have been won yet.")).toBeVisible();
+  await expect(card.locator("tbody tr")).toHaveCount(1);
+  await expect(card.getByRole("link", { name: "View full trophy case" })).toHaveAttribute("href", "/trophy-case");
+});
+
 test("combined win rate card ranks eligible players and sorts without changing the leader", async ({ page }) => {
   await page.route("**/stats.json", async (route) => {
     const response = await route.fetch();
