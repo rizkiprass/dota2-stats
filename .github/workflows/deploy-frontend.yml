@@ -29,7 +29,7 @@ jobs:
       - name: Install Playwright browser
         run: npx playwright install --with-deps chromium
       - run: npm run build
-      - run: PW_WORKERS=1 npm run test:ui
+      - run: npm run test:ui
       - name: Upload UI diagnostics
         if: ${{ failure() }}
         uses: actions/upload-artifact@v4

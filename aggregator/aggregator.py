@@ -42,7 +42,7 @@ s3 = boto3.client("s3")
 PARSED_PREFIX = "parsed/"
 STATS_KEY = "stats/stats.json"
 MATCHES_KEY = "stats/matches.json"
-SCHEMA_VERSION = "1.9"
+SCHEMA_VERSION = "1.11"
 
 # Optional static-website mirror. When set, the same dashboard payload is also
 # written here so the browser can fetch it same-origin (no CORS, no public data
@@ -630,6 +630,10 @@ def _match_summary(match: dict[str, Any]) -> dict[str, Any]:
             "denies": _optional_number(player.get("denies")),
             "hero_damage": _optional_number(player.get("hero_damage")),
             "tower_damage": _optional_number(player.get("tower_damage")),
+            "obs_placed": _optional_number(player.get("obs_placed")),
+            "sen_placed": _optional_number(player.get("sen_placed")),
+            "hero_healing": _optional_number(player.get("hero_healing")),
+            "stuns": _optional_number(player.get("stuns")),
         })
     start_time = match.get("start_time")
     return {
@@ -907,8 +911,64 @@ def aggregate_matches(
                     record["player_a_wins"] += int(dire_player["win"])
                     record["player_b_wins"] += int(radiant_player["win"])
 
+    current_streaks: defaultdict[str, int] = defaultdict(int)
+    best_streaks: defaultdict[str, int] = defaultdict(int)
+    # Single-match trophy records: metric -> player -> (value, match_id). Matches are
+    # visited oldest first and only a strictly higher value replaces the record, so a
+    # tie keeps the earliest match and the published match_id is deterministic.
+    trophy_records: dict[str, dict[str, tuple[int, str]]] = {
+        metric: {}
+        for metric in ("win_assists", "deathless_victory", "slayer", "farm_machine", "golden_hoard", "ward_master", "healer", "disabler")
+    }
+
+    def record_best(metric: str, player_id: str, value: Any, match_id: str) -> None:
+        number = int(value)
+        current = trophy_records[metric].get(player_id)
+        if number > 0 and (current is None or number > current[0]):
+            trophy_records[metric][player_id] = (number, match_id)
+
+    for match in sorted(match_summaries, key=_match_order_key):
+        match_id = str(match["match_id"])
+        for player in match["players"]:
+            player_id = player["account_id"]
+            if player_id is None:
+                continue
+            current_streaks[player_id] = current_streaks[player_id] + 1 if player["win"] else 0
+            best_streaks[player_id] = max(best_streaks[player_id], current_streaks[player_id])
+            if player["win"]:
+                record_best("win_assists", player_id, player["assists"], match_id)
+                if player["deaths"] == 0:
+                    record_best("deathless_victory", player_id, player["kills"] + player["assists"], match_id)
+                record_best("slayer", player_id, player["kills"], match_id)
+            if player["last_hits"] is not None:
+                record_best("farm_machine", player_id, player["last_hits"], match_id)
+            if player["net_worth"] is not None:
+                record_best("golden_hoard", player_id, player["net_worth"], match_id)
+            # Wards are observers plus sentries placed in the same match. Skip a
+            # match only when both counters are missing, so an older parse without
+            # ward telemetry cannot fabricate a zero-valued record.
+            if player["obs_placed"] is not None or player["sen_placed"] is not None:
+                record_best("ward_master", player_id, (player["obs_placed"] or 0) + (player["sen_placed"] or 0), match_id)
+            if player["hero_healing"] is not None:
+                record_best("healer", player_id, player["hero_healing"], match_id)
+            if player["stuns"] is not None:
+                record_best("disabler", player_id, player["stuns"], match_id)
+
+    def trophy_fields(player_id: str) -> dict[str, Any]:
+        fields: dict[str, Any] = {}
+        for metric, records in trophy_records.items():
+            value, match_id = records.get(player_id, (0, None))
+            fields[f"best_{metric}"] = value
+            fields[f"best_{metric}_match_id"] = match_id
+        return fields
+
     finalized_players = {
-        player_id: {**_finalize_player_record(record), "player_name": player_names.get(player_id)}
+        player_id: {
+            **_finalize_player_record(record),
+            "player_name": player_names.get(player_id),
+            "best_win_streak": best_streaks[player_id],
+            **trophy_fields(player_id),
+        }
         for player_id, record in sorted(players.items())
     }
     finalized_heroes = {

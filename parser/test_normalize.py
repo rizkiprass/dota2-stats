@@ -140,7 +140,56 @@ class ReplayTelemetryNormalizationTests(unittest.TestCase):
         self.assertEqual(player["hero_damage"], 24000)
         self.assertEqual(player["last_hits"], 120)
         self.assertEqual(player["obs_placed"], 3)
+        self.assertEqual(player["sen_placed"], 2)
         self.assertIn(player["role"], {"carry", "support", "offlane", "unknown", "mid"})
+
+    def test_computes_hero_healing_from_heal_events(self):
+        # Healing has no interval counter: odota/parser emits DOTA_COMBATLOG_HEAL
+        # events, and only heals to real allied heroes count (never self heals,
+        # illusions, or non-hero units).
+        def heal(time, value, source, target, targethero=True, targetillusion=False):
+            return json.dumps({
+                "type": "DOTA_COMBATLOG_HEAL",
+                "time": time,
+                "value": value,
+                "sourcename": source,
+                "targetname": target,
+                "targethero": targethero,
+                "targetillusion": targetillusion,
+            })
+
+        raw = "\n".join(
+            [
+                json.dumps({"type": "player_slot", "key": "0", "value": 0}),
+                json.dumps({"type": "player_slot", "key": "1", "value": 1}),
+                json.dumps({
+                    "type": "interval", "slot": 0, "time": 300, "hero_id": 1,
+                    "unit": "CDOTA_Unit_Hero_Lion", "kills": 1, "deaths": 1, "assists": 1,
+                }),
+                json.dumps({
+                    "type": "interval", "slot": 1, "time": 300, "hero_id": 2,
+                    "unit": "CDOTA_Unit_Hero_Dazzle", "kills": 1, "deaths": 1, "assists": 1,
+                }),
+                heal(100, 1000, "npc_dota_hero_lion", "npc_dota_hero_dazzle"),
+                heal(110, 500, "npc_dota_hero_lion", "npc_dota_hero_lion"),
+                heal(120, 700, "npc_dota_hero_lion", "npc_dota_hero_dazzle", targetillusion=True),
+                heal(130, 900, "npc_dota_hero_lion", "npc_dota_tower", targethero=False),
+                heal(140, 300, "npc_dota_hero_dazzle", "npc_dota_hero_lion"),
+                _event(
+                    "epilogue",
+                    {
+                        "gameInfo_": {"dota_": {"matchId_": 790, "gameWinner_": 2, "endTime_": 900}},
+                        "playbackTime_": 300,
+                    },
+                ),
+            ]
+        )
+
+        match = normalize_events(raw, "fallback")
+        by_hero = {player["hero_id"]: player for player in match["players"]}
+
+        self.assertEqual(by_hero[1]["hero_healing"], 1000)
+        self.assertEqual(by_hero[2]["hero_healing"], 300)
 
 
 class PlayerSnapshotNormalizationTests(unittest.TestCase):

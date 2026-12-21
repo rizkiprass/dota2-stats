@@ -13,6 +13,23 @@ export interface Summary {
 
 export interface PlayerRecord {
   player_name: string | null;
+  best_win_streak?: number;
+  best_win_assists?: number;
+  best_win_assists_match_id?: string | null;
+  best_deathless_victory?: number;
+  best_deathless_victory_match_id?: string | null;
+  best_slayer?: number;
+  best_slayer_match_id?: string | null;
+  best_farm_machine?: number;
+  best_farm_machine_match_id?: string | null;
+  best_golden_hoard?: number;
+  best_golden_hoard_match_id?: string | null;
+  best_ward_master?: number;
+  best_ward_master_match_id?: string | null;
+  best_healer?: number;
+  best_healer_match_id?: string | null;
+  best_disabler?: number;
+  best_disabler_match_id?: string | null;
   matches: number;
   wins: number;
   losses: number;
@@ -141,6 +158,7 @@ export interface MatchPlayerRecord {
   denies?: number | null;
   hero_damage?: number | null;
   tower_damage?: number | null;
+  stuns?: number | null;
 }
 
 export interface MatchRecord {

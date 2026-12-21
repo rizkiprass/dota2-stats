@@ -29,7 +29,7 @@ test("hero distribution renders a donut with a grouped tail", async ({ page }) =
   const svg = donut.locator("svg");
   await expect(svg).toHaveAttribute("role", "img");
   const label = await svg.getAttribute("aria-label");
-  expect(label, "the chart needs a text alternative").toMatch(/Hero pick distribution across \d+ picks/);
+  expect(label, "the chart needs a text alternative").toMatch(/Hero pick distribution across [\d,]+ picks/);
 
   const legend = page.locator(".hd-legend-row");
   const rows = await legend.count();

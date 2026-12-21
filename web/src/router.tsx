@@ -65,7 +65,19 @@ const highlightsRoute = createRoute({
   component: lazyRouteComponent(() => import("./components/Highlights"), "Highlights"),
 });
 
-const routeTree = rootRoute.addChildren([highlightsRoute, indexRoute, playerRoute, heroRoute, leaderboardsRoute, recordsRoute, leaderboardRoute, matchesRoute, matchDetailRoute]);
+const trophyCaseRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/trophy-case",
+  component: lazyRouteComponent(() => import("./components/TrophyCase"), "TrophyCase"),
+});
+
+const trophyDetailRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/trophy-case/$badgeId",
+  component: lazyRouteComponent(() => import("./components/TrophyDetail"), "TrophyDetail"),
+});
+
+const routeTree = rootRoute.addChildren([trophyDetailRoute, trophyCaseRoute, highlightsRoute, indexRoute, playerRoute, heroRoute, leaderboardsRoute, recordsRoute, leaderboardRoute, matchesRoute, matchDetailRoute]);
 
 export const router = createRouter({ routeTree, defaultPreload: "intent" });
 

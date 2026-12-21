@@ -21,9 +21,8 @@ export default defineConfig({
   // The workspace can live on a slow mounted filesystem (e.g. WSL /mnt/d), so
   // give the browser events more headroom than Playwright's 30s default.
   timeout: 60_000,
-  // Cap parallel browsers; many headless Chromium instances starve each other on
-  // a shared laptop (worse on a slow mounted filesystem). Override with PW_WORKERS.
-  workers: process.env.PW_WORKERS ? Number(process.env.PW_WORKERS) : 2,
+  // Cap parallel browsers at 4 by default; override with PW_WORKERS when needed.
+  workers: process.env.PW_WORKERS ? Number(process.env.PW_WORKERS) : 4,
   use: {
     baseURL: BASE_URL,
     headless: true,

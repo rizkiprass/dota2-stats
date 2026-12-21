@@ -135,6 +135,140 @@ class BehaviorAggregationTests(unittest.TestCase):
         self.assertEqual(behavior["disruptive_score"], 100.0)
 
 
+class AssistAchievementTests(unittest.TestCase):
+    def test_best_assists_counts_only_wins_in_valid_lobbies(self):
+        matches = []
+        for match_id, lobby, win, assists in [("1", 1, True, 30), ("2", 1, False, 60), ("3", 0, True, 70), ("4", 1, True, 20)]:
+            match = _match(match_id, lobby)
+            match["players"][0]["win"] = win
+            match["players"][0]["assists"] = assists
+            matches.append((match_id, match))
+        stats, _, _ = agg.aggregate_matches(matches)
+        self.assertEqual(stats["players"]["1000"]["best_win_assists"], 30)
+        self.assertEqual(stats["players"]["1005"]["best_win_assists"], 0)
+
+
+class WinStreakTests(unittest.TestCase):
+    def test_best_streak_uses_full_chronological_player_history(self):
+        matches = []
+        for i in range(16):
+            match = _match(str(i), 1)
+            match["start_time"] = i + 1
+            match["players"][0]["win"] = i < 10 or i >= 13
+            if i == 5:
+                match["players"][0]["account_id"] = None
+            matches.append((str(i), match))
+        stats, _, _ = agg.aggregate_matches(reversed(matches))
+        self.assertEqual(stats["players"]["1000"]["best_win_streak"], 9)
+        self.assertEqual(stats["players"]["1005"]["best_win_streak"], 0)
+
+    def test_loss_breaks_streak_and_excluded_matches_do_not_count(self):
+        matches = []
+        for i in range(9):
+            match = _match(str(i), 0 if i == 4 else 1)
+            match["start_time"] = i
+            match["players"][0]["win"] = i != 5
+            matches.append((str(i), match))
+        stats, _, _ = agg.aggregate_matches(matches)
+        self.assertEqual(stats["players"]["1000"]["best_win_streak"], 4)
+
+
+class TrophyAggregationTests(unittest.TestCase):
+    def test_trophy_records_use_only_qualifying_valid_matches(self):
+        matches = []
+        for match_id, lobby, win, kills, deaths, assists, last_hits, net_worth in [
+            ("1", 1, True, 8, 0, 5, 350, 26000),
+            ("2", 1, True, 20, 1, 0, 600, 40000),
+            ("3", 1, False, 50, 0, 50, 700, 50000),
+            ("4", 0, True, 99, 0, 99, 999, 99999),
+        ]:
+            match = _match(match_id, lobby)
+            player = match["players"][0]
+            player.update({
+                "win": win,
+                "kills": kills,
+                "deaths": deaths,
+                "assists": assists,
+                "last_hits": last_hits,
+                "networth": net_worth,
+            })
+            matches.append((f"parsed/{match_id}.json", match))
+
+        stats, _, _ = agg.aggregate_matches(matches)
+        player = stats["players"]["1000"]
+        self.assertEqual(player["best_deathless_victory"], 13)
+        self.assertEqual(player["best_deathless_victory_match_id"], "1")
+        self.assertEqual(player["best_win_assists"], 5)
+        self.assertEqual(player["best_win_assists_match_id"], "1")
+        self.assertEqual(player["best_slayer"], 20)
+        self.assertEqual(player["best_slayer_match_id"], "2")
+        self.assertEqual(player["best_farm_machine"], 700)
+        self.assertEqual(player["best_farm_machine_match_id"], "3")
+        self.assertEqual(player["best_golden_hoard"], 50000)
+        self.assertEqual(player["best_golden_hoard_match_id"], "3")
+        # A player without any qualifying record publishes no match id.
+        self.assertIsNone(stats["players"]["1005"]["best_deathless_victory_match_id"])
+
+    def test_tie_keeps_the_earliest_match(self):
+        matches = []
+        for match_id, start in (("20", 200), ("10", 100)):
+            match = _match(match_id, 1)
+            match["start_time"] = start
+            match["players"][0].update({"kills": 12, "deaths": 0, "assists": 0, "win": True})
+            matches.append((f"parsed/{match_id}.json", match))
+        stats, _, _ = agg.aggregate_matches(matches)
+        self.assertEqual(stats["players"]["1000"]["best_slayer_match_id"], "10")
+
+    def test_ward_and_healing_records_track_best_match(self):
+        matches = []
+        for match_id, start, obs, sen, healing in [
+            ("1", 100, 4, 2, 5000.9),
+            ("2", 200, 1, 2, 9000.4),
+            ("3", 300, None, None, None),
+        ]:
+            match = _match(match_id, 1)
+            match["start_time"] = start
+            match["players"][0].update({"obs_placed": obs, "sen_placed": sen, "hero_healing": healing})
+            matches.append((f"parsed/{match_id}.json", match))
+
+        stats, _, _ = agg.aggregate_matches(matches)
+        player = stats["players"]["1000"]
+        # Wards are observers + sentries from the same match (4 + 2).
+        self.assertEqual(player["best_ward_master"], 6)
+        self.assertEqual(player["best_ward_master_match_id"], "1")
+        # Healing keeps the higher match and truncates the parser's float.
+        self.assertEqual(player["best_healer"], 9000)
+        self.assertEqual(player["best_healer_match_id"], "2")
+        # A player with no telemetry publishes 0 and no match id.
+        self.assertEqual(stats["players"]["1001"]["best_ward_master"], 0)
+        self.assertIsNone(stats["players"]["1001"]["best_ward_master_match_id"])
+        self.assertEqual(stats["players"]["1001"]["best_healer"], 0)
+        self.assertIsNone(stats["players"]["1001"]["best_healer_match_id"])
+
+    def test_ward_master_ignores_matches_without_ward_data(self):
+        match = _match("1", 1)
+        match["players"][0].update({"obs_placed": None, "sen_placed": None, "hero_healing": None})
+        stats, _, _ = agg.aggregate_matches([("parsed/1.json", match)])
+        self.assertIsNone(stats["players"]["1000"]["best_ward_master_match_id"])
+        self.assertIsNone(stats["players"]["1000"]["best_healer_match_id"])
+
+    def test_disabler_tracks_highest_stun_duration_and_match(self):
+        matches = []
+        for match_id, start, stuns in (("1", 100, 82.7), ("2", 200, 143.9), ("3", 300, None)):
+            match = _match(match_id, 1)
+            match["start_time"] = start
+            match["players"][0]["stuns"] = stuns
+            matches.append((f"parsed/{match_id}.json", match))
+
+        stats, _, summaries = agg.aggregate_matches(matches)
+        player = stats["players"]["1000"]
+        self.assertEqual(player["best_disabler"], 143)
+        self.assertEqual(player["best_disabler_match_id"], "2")
+        self.assertEqual(summaries[1]["players"][0]["stuns"], 143.9)
+        self.assertEqual(stats["players"]["1001"]["best_disabler"], 0)
+        self.assertIsNone(stats["players"]["1001"]["best_disabler_match_id"])
+
+
 class PlayerRecentResultsTests(unittest.TestCase):
     def test_publishes_newest_four_outcomes_per_player(self):
         matches = []
@@ -176,7 +310,8 @@ class MatchScoreboardStatsTests(unittest.TestCase):
     def test_publishes_economy_and_damage_or_none(self):
         match = _match("1", 1)
         match["players"][0].update(
-            {"networth": 22900, "last_hits": 54, "denies": 6, "hero_damage": 9900, "tower_damage": 1600}
+            {"networth": 22900, "last_hits": 54, "denies": 6, "hero_damage": 9900, "tower_damage": 1600,
+             "obs_placed": 3, "sen_placed": 2, "hero_healing": 4200.5}
         )
 
         _, _, summaries = agg.aggregate_matches([("parsed/1.json", match)])
@@ -187,8 +322,13 @@ class MatchScoreboardStatsTests(unittest.TestCase):
         self.assertEqual(players[0]["denies"], 6)
         self.assertEqual(players[0]["hero_damage"], 9900)
         self.assertEqual(players[0]["tower_damage"], 1600)
+        self.assertEqual(players[0]["obs_placed"], 3)
+        self.assertEqual(players[0]["sen_placed"], 2)
+        self.assertEqual(players[0]["hero_healing"], 4200.5)
         self.assertIsNone(players[1]["net_worth"])
         self.assertIsNone(players[1]["hero_damage"])
+        self.assertIsNone(players[1]["obs_placed"])
+        self.assertIsNone(players[1]["hero_healing"])
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-import type { PlayerRecord, Stats } from "../types/stats";
+import type { Stats } from "../types/stats";
 
 export type PlayerMetric = "win_rate" | "kda" | "kills" | "assists" | "matches";
 
@@ -99,43 +99,121 @@ export function rivalriesFor(stats: Stats, id: string): DuoRef[] {
     }));
 }
 
-export type BadgeTone = "b1" | "b2" | "b3";
+// Tiers are calibrated against the lobby distribution so each trophy forms a
+// comparable pyramid: roughly a third of players earn bronze, ~15% silver, and
+// a handful reach gold. Keep the three sets roughly parallel when tuning.
+export const victoryStreakTiers = [
+  { tier: "Bronze", title: "Win Weaver", className: "bronze", wins: 5 },
+  { tier: "Silver", title: "Victory Maestro", className: "silver", wins: 6 },
+  { tier: "Gold", title: "Legend of the Streak", className: "gold", wins: 9 },
+] as const;
 
-const badgesDef = [
-  ["Veteran", "b2", "Most matches played in the lobby."],
-  ["Sharpshooter", "b1", "KDA of 4.0 or higher."],
-  ["Rock Solid", "b3", "Win rate of 60% or higher."],
-  ["Duo King", "b2", "Best duo (3+ matches together) wins 60% or more."],
-  ["Hero Pool Master", "b1", "Played 8 or more different heroes."],
-  ["Nemesis", "b3", "Wins 30% or less against a rival over 3+ matches."]
-] satisfies Array<[string, BadgeTone, string]>;
+export const victoryStreakName = "Victory Streak";
 
-export function computeBadges(stats: Stats, id: string): Array<[string, BadgeTone, string]> {
-  const player: PlayerRecord | undefined = stats.players[id];
-  if (!player) return [];
-  const badges: Array<[string, BadgeTone, string]> = [];
-  const maxMatches = Math.max(...lobbyIds(stats).map((pid) => Number(stats.players[pid].matches) || 0), 0);
+export const assistArchitectName = "Assist Architect";
+export const assistArchitectTiers = [
+  { tier: "Bronze", title: "Playmaker", className: "bronze", assists: 29 },
+  { tier: "Silver", title: "Team Enabler", className: "silver", assists: 32 },
+  { tier: "Gold", title: "Master Facilitator", className: "gold", assists: 40 },
+] as const;
 
-  if (maxMatches > 0 && Number(player.matches) >= maxMatches)
-    badges.push([...badgesDef[0]]);
 
-  if (Number(player.kda) >= 4)
-    badges.push([...badgesDef[1]]);
+export const deathlessVictoryName = "Deathless Victory";
+export const deathlessVictoryTiers = [
+  { tier: "Bronze", title: "Untouchable", className: "bronze", value: 15 },
+  { tier: "Silver", title: "Unbreakable", className: "silver", value: 25 },
+  { tier: "Gold", title: "Immortal Spirit", className: "gold", value: 32 },
+] as const;
 
-  if (Number(player.win_rate) >= 60)
-    badges.push([...badgesDef[2]]);
+export const slayerName = "Slayer";
+export const slayerTiers = [
+  { tier: "Bronze", title: "Bloodletter", className: "bronze", value: 16 },
+  { tier: "Silver", title: "Executioner", className: "silver", value: 19 },
+  { tier: "Gold", title: "Killing Machine", className: "gold", value: 25 },
+] as const;
 
-  const duo = bestDuoFor(stats, id).best;
+export const farmMachineName = "Farm Machine";
+export const farmMachineTiers = [
+  { tier: "Bronze", title: "Lane Farmer", className: "bronze", value: 400 },
+  { tier: "Silver", title: "Gold Engine", className: "silver", value: 600 },
+  { tier: "Gold", title: "Creep Conqueror", className: "gold", value: 720 },
+] as const;
 
-  if (duo && duo.win_rate >= 60)
-    badges.push([...badgesDef[3]]);
+export const goldenHoardName = "Golden Hoard";
+export const goldenHoardTiers = [
+  { tier: "Bronze", title: "Coin Collector", className: "bronze", value: 65000 },
+  { tier: "Silver", title: "Treasure Keeper", className: "silver", value: 85000 },
+  { tier: "Gold", title: "Dragon's Treasury", className: "gold", value: 100000 },
+] as const;
 
-  if (heroPoolSize(stats, id) >= 8)
-    badges.push([...badgesDef[4]]);
+export const healerName = "Healer";
+export const healerTiers = [
+  { tier: "Bronze", title: "Field Medic", className: "bronze", value: 12000 },
+  { tier: "Silver", title: "Lifesaver", className: "silver", value: 24000 },
+  { tier: "Gold", title: "Miracle Worker", className: "gold", value: 36000 },
+] as const;
 
-  const rivals = rivalriesFor(stats, id).filter((r) => r.matches >= 3);
-  if (rivals.length && Math.min(...rivals.map((r) => r.win_rate)) <= 30)
-    badges.push([...badgesDef[5]]);
+export const disablerName = "Disabler";
+export const disablerTiers = [
+  { tier: "Bronze", title: "Initiator", className: "bronze", value: 120 },
+  { tier: "Silver", title: "Lockdown", className: "silver", value: 200 },
+  { tier: "Gold", title: "Unstoppable Force", className: "gold", value: 400 },
+] as const;
 
-  return badges;
+export type TrophyMetric = "best_win_streak" | "best_win_assists" | "best_deathless_victory" | "best_slayer" | "best_farm_machine" | "best_golden_hoard" | "best_ward_master" | "best_healer" | "best_disabler";
+export type TrophyMatchField = "best_win_assists_match_id" | "best_deathless_victory_match_id" | "best_slayer_match_id" | "best_farm_machine_match_id" | "best_golden_hoard_match_id" | "best_ward_master_match_id" | "best_healer_match_id" | "best_disabler_match_id";
+
+export interface TrophySpec {
+  id: string;
+  name: string;
+  description: string;
+  recordLabel: string;
+  unit: string;
+  metric: TrophyMetric;
+  /** Player field holding the match behind the record; absent when the record spans several matches (Victory Streak). */
+  matchField?: TrophyMatchField;
+  tiers: ReadonlyArray<{ tier: string; title: string; className: string; value: number }>;
+}
+
+export const trophySpecs: readonly TrophySpec[] = [
+  { id: "victory-streak", name: victoryStreakName, description: "Win consecutive matches to earn a tier. Your highest tier remains after a loss.", recordLabel: "Best streak", unit: "wins in a row", metric: "best_win_streak", tiers: victoryStreakTiers.map((t) => ({ ...t, value: t.wins })) },
+  { id: "assist-architect", name: assistArchitectName, description: "Earn assists in a single winning match.", recordLabel: "Best assists", unit: "assists in a win", metric: "best_win_assists", matchField: "best_win_assists_match_id", tiers: assistArchitectTiers.map((t) => ({ ...t, value: t.assists })) },
+  { id: "deathless-victory", name: deathlessVictoryName, description: "Win a match without dying. The record is your kills plus assists in that victory.", recordLabel: "Best K+A", unit: "kills + assists in a deathless win", metric: "best_deathless_victory", matchField: "best_deathless_victory_match_id", tiers: deathlessVictoryTiers },
+  { id: "slayer", name: slayerName, description: "Earn kills in a single winning match.", recordLabel: "Best kills", unit: "kills in a win", metric: "best_slayer", matchField: "best_slayer_match_id", tiers: slayerTiers },
+  { id: "farm-machine", name: farmMachineName, description: "Reach a high last-hit count in a single match with scoreboard telemetry.", recordLabel: "Best last hits", unit: "last hits in a match", metric: "best_farm_machine", matchField: "best_farm_machine_match_id", tiers: farmMachineTiers },
+  { id: "golden-hoard", name: goldenHoardName, description: "Build the highest end-of-match net worth in a match with scoreboard telemetry.", recordLabel: "Best net worth", unit: "net worth in a match", metric: "best_golden_hoard", matchField: "best_golden_hoard_match_id", tiers: goldenHoardTiers },
+  { id: "healer", name: healerName, description: "Heal allied heroes in a single match. The record is healing done to heroes.", recordLabel: "Best healing", unit: "hero healing in a match", metric: "best_healer", matchField: "best_healer_match_id", tiers: healerTiers },
+  { id: "disabler", name: disablerName, description: "Disable enemy heroes with stuns in a single match.", recordLabel: "Best stun duration", unit: "seconds of stun in a match", metric: "best_disabler", matchField: "best_disabler_match_id", tiers: disablerTiers },
+];
+
+export interface MedalRow {
+  id: string;
+  gold: number;
+  silver: number;
+  bronze: number;
+  total: number;
+  /** Olympic ranking: gold, then silver, then bronze; equal medal counts share a rank and the next rank is skipped. */
+  rank: number;
+}
+
+/**
+ * Olympic-style medal table. Every trophy counts once per player, at the
+ * player's highest tier (Gold, Silver or Bronze). Like the real thing, only
+ * players with at least one medal are listed.
+ */
+export function medalTable(stats: Stats): MedalRow[] {
+  const rows = Object.entries(stats.players).map(([id, player]) => {
+    const counts = { gold: 0, silver: 0, bronze: 0 };
+    for (const trophy of trophySpecs) {
+      const value = Number(player[trophy.metric]) || 0;
+      const tier = [...trophy.tiers].reverse().find((entry) => value >= entry.value);
+      if (tier && (tier.className === "gold" || tier.className === "silver" || tier.className === "bronze")) counts[tier.className] += 1;
+    }
+    return { id, ...counts, total: counts.gold + counts.silver + counts.bronze };
+  }).filter((row) => row.total > 0);
+  rows.sort((a, b) => b.gold - a.gold || b.silver - a.silver || b.bronze - a.bronze || playerName(stats, a.id).localeCompare(playerName(stats, b.id)) || a.id.localeCompare(b.id));
+  return rows.map((row) => ({
+    ...row,
+    rank: rows.findIndex((other) => other.gold === row.gold && other.silver === row.silver && other.bronze === row.bronze) + 1,
+  }));
 }

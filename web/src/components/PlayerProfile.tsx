@@ -7,8 +7,9 @@ import { fmtCount, fmtDuration, fmtEpochDate, fmtInt, fmtNum, fmtPct } from "../
 import { playerMatchRows, summarize } from "../lib/matches";
 import {
   average,
+  assistArchitectName,
+  assistArchitectTiers,
   bestDuoFor,
-  computeBadges,
   heroName,
   heroPoolSize,
   lobbyIds,
@@ -17,6 +18,9 @@ import {
   playerTopHero,
   rankOf,
   rivalriesFor,
+  trophySpecs,
+  victoryStreakName,
+  victoryStreakTiers,
   type DuoRef,
   type PlayerMetric,
   type RadarAxis,
@@ -121,7 +125,15 @@ function PlayerProfileContent({ id }: { id: string }) {
   const recentMatches = useMemo(() => playerMatchRows(matchesQuery.data, id), [matchesQuery.data, id]);
   const recentSummary = useMemo(() => summarize(recentMatches), [recentMatches]);
   const matchPages = usePagination(recentMatches, MATCHES_PER_PAGE);
-  const badges = computeBadges(stats, id);
+  const bestStreak = player.best_win_streak ?? 0;
+  const achievement = [...victoryStreakTiers].reverse().find((tier) => bestStreak >= tier.wins);
+  const bestWinAssists = player.best_win_assists ?? 0;
+  const assistAchievement = [...assistArchitectTiers].reverse().find((tier) => bestWinAssists >= tier.assists);
+  const additionalAchievements = trophySpecs.slice(2).flatMap((trophy) => {
+    const value = Number(player[trophy.metric]) || 0;
+    const tier = [...trophy.tiers].reverse().find((entry) => value >= entry.value);
+    return tier ? [{ trophy, value, tier }] : [];
+  });
   const [showAllHeroes, setShowAllHeroes] = useState(false);
 
   // The newest published match is the only thing the AI card needs to decide
@@ -199,13 +211,36 @@ function PlayerProfileContent({ id }: { id: string }) {
         </div>
       </div>
 
-      {badges.length > 0 && (
-        <div className="dp-badges">
-          {badges.map(([label, tone, description]) => (
-            <Badge key={label} label={label} tone={tone} description={description} />
-          ))}
-        </div>
+      {(achievement || assistAchievement || additionalAchievements.length > 0) && (
+        <section className="dp-section">
+          <h2 className="dp-title">Trophy case</h2>
+          {achievement && <Link to="/trophy-case/$badgeId" params={{ badgeId: "victory-streak" }} className={`streak-achievement streak-achievement--${achievement.className}`} data-testid="win-streak-achievement" aria-label="Win streak achievement">
+          <div className="streak-achievement-medal" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M12 2 14.7 8.8 22 9.2 16.4 13.8 18.2 21 12 17.1 5.8 21 7.6 13.8 2 9.2 9.3 8.8 12 2Z" /></svg>
+          </div>
+          <div>
+            <div className="streak-achievement-tier">{victoryStreakName} · {achievement.tier}</div>
+            <strong>{achievement.title}</strong>
+            <div className="streak-achievement-record">Personal best: {bestStreak} straight wins</div>
+          </div>
+          </Link>}
+          {assistAchievement && <Link to="/trophy-case/$badgeId" params={{ badgeId: "assist-architect" }} className={`streak-achievement streak-achievement--${assistAchievement.className}`} data-testid="assist-achievement">
+            <div className="streak-achievement-medal" aria-hidden="true"><Icon name="trophy" /></div>
+            <div><div className="streak-achievement-tier">{assistArchitectName} · {assistAchievement.tier}</div>
+              <strong>{assistAchievement.title}</strong>
+              <div className="streak-achievement-record">Personal best: {bestWinAssists} assists in a win</div>
+            </div>
+          </Link>}
+          {additionalAchievements.map(({ trophy, value, tier }) => <Link key={trophy.id} to="/trophy-case/$badgeId" params={{ badgeId: trophy.id }} className={`streak-achievement streak-achievement--${tier.className}`} data-testid={`${trophy.id}-achievement`}>
+            <div className="streak-achievement-medal" aria-hidden="true"><Icon name="trophy" /></div>
+            <div><div className="streak-achievement-tier">{trophy.name} · {tier.tier}</div>
+              <strong>{tier.title}</strong>
+              <div className="streak-achievement-record">Personal best: {value.toLocaleString()} {trophy.unit}</div>
+            </div>
+          </Link>)}
+        </section>
       )}
+      <Link className="back-link" to="/trophy-case">View all badges →</Link>
 
       <div className="dp-summary">
         <span className="big">{fmtPct(player.win_rate)}</span>

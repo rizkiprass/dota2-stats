@@ -161,6 +161,10 @@ export function Header({ stats }: { stats: Stats }) {
               <Icon name="book" />
               <span className="nav-label">Records</span>
             </Link>
+            <Link to="/trophy-case" aria-label="Trophy case" activeProps={{ className: "active" }} onClick={closeDrawer}>
+              <Icon name="trophy" />
+              <span className="nav-label">Trophy case</span>
+            </Link>
           </nav>
           <div className="sidebar-footer">
             {uploadEnabled ? (

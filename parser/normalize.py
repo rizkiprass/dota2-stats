@@ -47,13 +47,18 @@ except ImportError:  # Lambda imports this module as a top-level script
     from item_ids import ITEM_NAMES
 
 STEAM64_BASE = 76561197960265728
+# Version 10 computes per-player `hero_healing` from DOTA_COMBATLOG_HEAL events
+# so the Healer trophy can be computed from parsed matches. The field is additive;
+# older consumers ignore it.
+# Version 9 carried a `hero_healing` interval read that the parser never emits,
+# so it published null; version 10 replaces it with the combat-log reduction.
 # Version 8 adds per-player minute snapshots to `timeline.player_snapshots`.
 # Version 7 keeps those values internally but publishes team-level sums only.
 # The change is additive: `timeline.snapshots` (team-level) and `timeline.events`
 # are byte-for-byte unchanged, so every existing consumer keeps working. Bumping
 # the version is also what makes the parser reprocess already-parsed replays,
 # because the skip guard compares the stored `schema_version` against this value.
-SCHEMA_VERSION = 8
+SCHEMA_VERSION = 10
 # Per-player minute series carried by both the team-level `timeline.snapshots`
 # sum and the new `timeline.player_snapshots`. Shared so the two views can never
 # disagree about which signals a snapshot actually carries.
@@ -150,6 +155,37 @@ def _hero_combat_log_names(unit: str) -> list:
     name1 = "npc_dota_hero_" + ending.lower()
     name2 = "npc_dota_hero" + re.sub(r"([A-Z])", r"_\1", ending).lower()
     return [name1, name2]
+
+
+def _hero_healing_by_slot(events: Iterable[dict], latest_interval_by_slot: dict) -> dict[int, int]:
+    """Sum heals to real allied heroes per player slot.
+
+    The interval event has no healing counter: odota/parser emits healing as
+    ``DOTA_COMBATLOG_HEAL`` events. Self heals, illusion targets, and targets
+    that are not heroes are excluded, mirroring the upstream
+    ``CreateParsedDataBlob`` reduction so the figure matches opendota.
+    """
+    slot_by_name: dict[str, int] = {}
+    for slot, interval in latest_interval_by_slot.items():
+        for name in _hero_combat_log_names(interval.get("unit") or ""):
+            slot_by_name[name.lower()] = slot
+
+    healing: dict[int, int] = {}
+    for event in events:
+        if event.get("type") != "DOTA_COMBATLOG_HEAL":
+            continue
+        if event.get("targethero") is not True or event.get("targetillusion") is True:
+            continue
+        source = event.get("sourcename")
+        target = event.get("targetname")
+        if not isinstance(source, str) or not isinstance(target, str) or source == target:
+            continue
+        slot = slot_by_name.get(source.lower())
+        value = event.get("value")
+        if slot is None or isinstance(value, bool) or not isinstance(value, (int, float)):
+            continue
+        healing[slot] = healing.get(slot, 0) + int(value)
+    return healing
 
 
 def _decode_protobuf_string(value: Any) -> Optional[str]:
@@ -410,6 +446,8 @@ def normalize_events(raw_output: str, match_id_hint: str) -> dict:
             elif etype.startswith("CHAT_MESSAGE_PLAYER_ABANDONED"):
                 behavior["abandons"] += 1
 
+    hero_healing_by_slot = _hero_healing_by_slot(events, latest_interval_by_slot)
+
     dota_info = epilogue if epilogue is not None else {}
 
     match_id = _find(dota_info, "matchId", "match_id") or match_id_hint
@@ -500,6 +538,7 @@ def normalize_events(raw_output: str, match_id_hint: str) -> dict:
                 "stuns": interval.get("stuns"),
                 "obs_placed": interval.get("obs_placed", interval.get("observers_placed")),
                 "sen_placed": interval.get("sen_placed"),
+                "hero_healing": hero_healing_by_slot.get(slot),
                 "towers_killed": interval.get("towers_killed"),
                 "roshans_killed": interval.get("roshans_killed"),
                 "rune_pickups": interval.get("rune_pickups"),
