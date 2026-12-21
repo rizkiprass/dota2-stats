@@ -872,6 +872,14 @@ html {
   table-layout: fixed;
 }
 
+.trophy-glance-rank-col {
+  width: 42px;
+}
+
+.trophy-glance-medal-col {
+  width: 42px;
+}
+
 .trophy-glance-table th,
 .trophy-glance-table td {
   padding: 10px 12px;
@@ -927,6 +935,10 @@ html {
   .trophy-glance-table th:first-child,
   .trophy-glance-table td:first-child {
     width: 42px;
+  }
+
+  .trophy-glance-medal-col {
+    width: 34px;
   }
 }
 
