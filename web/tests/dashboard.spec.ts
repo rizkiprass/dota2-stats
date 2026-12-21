@@ -183,10 +183,14 @@ test("mobile trophy leaders keeps long player names readable", async ({ page }) 
   await expect.poll(() => playerId).not.toBe("");
   const playerCell = page.locator(`.trophy-glance-player a[href="/player/${playerId}"]`).locator("..");
   await expect(playerCell).toContainText(playerName);
+  for (const [label, colorClass] of [["Gold", "medal-dot--gold"], ["Silver", "medal-dot--silver"], ["Bronze", "medal-dot--bronze"]]) {
+    await expect(page.getByRole("columnheader", { name: label }).locator(`.${colorClass}`)).toBeVisible();
+  }
   const dimensions = await playerCell.evaluate((element) => ({
     clientWidth: element.clientWidth,
     scrollWidth: element.scrollWidth,
   }));
+  expect(dimensions.clientWidth, "medal columns should leave room for the player name").toBeGreaterThan(80);
   expect(dimensions.scrollWidth, "the name should wrap rather than be clipped").toBeLessThanOrEqual(dimensions.clientWidth);
 });
 

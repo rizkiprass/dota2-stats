@@ -73,13 +73,21 @@ function TrophyGlance({ stats }: { stats: Stats }) {
       </header>
       <div className="table-card trophy-glance-table">
         <table>
+          <colgroup>
+            <col className="trophy-glance-rank-col" />
+            <col />
+            <col className="trophy-glance-medal-col" />
+            <col className="trophy-glance-medal-col" />
+            <col className="trophy-glance-medal-col" />
+            <col className="trophy-glance-medal-col" />
+          </colgroup>
           <thead>
             <tr>
               <th>Rank</th>
               <th>Player</th>
-              <th className="num">Gold</th>
-              <th className="num">Silver</th>
-              <th className="num">Bronze</th>
+              <th className="num" aria-label="Gold"><span className="medal-dot medal-dot--gold" aria-hidden="true" /></th>
+              <th className="num" aria-label="Silver"><span className="medal-dot medal-dot--silver" aria-hidden="true" /></th>
+              <th className="num" aria-label="Bronze"><span className="medal-dot medal-dot--bronze" aria-hidden="true" /></th>
               <th className="num">Total</th>
             </tr>
           </thead>
