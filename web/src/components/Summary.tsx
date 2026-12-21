@@ -4,7 +4,7 @@ import { HighlightTeaser } from "./HighlightTeaser";
 import { Tile, Icon, HeroLink, PlayerAvatar, PlayerName, useCountUp } from "./ui";
 import { fmtDuration, fmtInt, fmtNum, fmtPct } from "../lib/format";
 import { heroCropUrl, heroPortraitUrl } from "../lib/heroes";
-import { playerTopHero } from "../lib/derived";
+import { medalTable, playerTopHero } from "../lib/derived";
 import type { RoleRecord, Stats } from "../types/stats";
 
 const TINTS = ["--av1", "--av2", "--av3", "--av4", "--av1", "--av3"];
@@ -57,6 +57,52 @@ function MatchesCard({ stats }: { stats: Stats }) {
       </div>
       <HeroTiles stats={stats} />
     </div>
+  );
+}
+
+function TrophyGlance({ stats }: { stats: Stats }) {
+  const rows = medalTable(stats).slice(0, 5);
+  return (
+    <article className="card trophy-glance" aria-labelledby="trophy-glance-title">
+      <header className="trophy-glance-header">
+        <div>
+          <p className="spotlight-eyebrow">Lobby achievements</p>
+          <h2 id="trophy-glance-title">Trophy leaders</h2>
+        </div>
+        <span className="trophy-glance-count">Top {rows.length}</span>
+      </header>
+      <div className="table-card trophy-glance-table">
+        <table>
+          <thead>
+            <tr>
+              <th>Rank</th>
+              <th>Player</th>
+              <th className="num">Gold</th>
+              <th className="num">Silver</th>
+              <th className="num">Bronze</th>
+              <th className="num">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.length ? rows.map((row) => (
+              <tr key={row.id}>
+                <td><span className={`lb-rank${row.rank <= 3 ? ` medal medal-${row.rank}` : ""}`}>{row.rank}</span></td>
+                <td className="trophy-glance-player"><PlayerName id={row.id} /></td>
+                <td className="num">{row.gold}</td>
+                <td className="num">{row.silver}</td>
+                <td className="num">{row.bronze}</td>
+                <td className="num trophy-glance-total">{row.total}</td>
+              </tr>
+            )) : (
+              <tr><td colSpan={6} className="trophy-glance-empty">No medals have been won yet.</td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+      <Link to="/trophy-case" className="trophy-glance-link">
+        View full trophy case <span aria-hidden="true">→</span>
+      </Link>
+    </article>
   );
 }
 
@@ -582,6 +628,7 @@ export function Summary({ stats }: { stats: Stats }) {
         <MatchesCard stats={stats} />
         <SplitCard stats={stats} />
         <GlanceCard stats={stats} />
+        <TrophyGlance stats={stats} />
       </div>
     </section>
   );

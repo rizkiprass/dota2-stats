@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test("trophy case lists all tiers", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: "Trophy case" }).click();
+  await page.getByRole("link", { name: "Trophy case", exact: true }).click();
   await expect(page).toHaveURL(/\/trophy-case$/);
   await expect(page.getByRole("heading", { name: "Trophy case" })).toBeVisible();
   for (const text of ["Victory Streak", "Win Weaver", "Victory Maestro", "Legend of the Streak", "5 wins", "6 wins", "9 wins", "Assist Architect", "Playmaker", "Team Enabler", "Master Facilitator", "Deathless Victory", "Slayer", "Farm Machine", "Golden Hoard", "Healer", "Field Medic", "Lifesaver", "Miracle Worker", "Disabler", "Initiator", "Lockdown", "Unstoppable Force"]) {

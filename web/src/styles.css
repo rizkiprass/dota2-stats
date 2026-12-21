@@ -834,6 +834,100 @@ html {
   gap: 16px;
 }
 
+.trophy-glance {
+  grid-column: 1 / -1;
+  min-width: 0;
+  padding: 20px 24px;
+}
+
+.trophy-glance-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.trophy-glance-header .spotlight-eyebrow {
+  margin: 0 0 4px;
+}
+
+.trophy-glance-header h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+
+.trophy-glance-count {
+  color: var(--muted);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.trophy-glance-table {
+  padding: 0;
+}
+
+.trophy-glance-table table {
+  table-layout: fixed;
+}
+
+.trophy-glance-table th,
+.trophy-glance-table td {
+  padding: 10px 12px;
+}
+
+.trophy-glance-table th:first-child,
+.trophy-glance-table td:first-child {
+  width: 64px;
+}
+
+.trophy-glance-player {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.trophy-glance-total {
+  font-weight: 800;
+}
+
+.trophy-glance-empty {
+  color: var(--muted);
+  text-align: center;
+}
+
+.trophy-glance-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  color: var(--accent);
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.trophy-glance-link:hover {
+  color: var(--text);
+}
+
+@media (max-width: 560px) {
+  .trophy-glance {
+    padding: 16px 12px;
+  }
+
+  .trophy-glance-table th,
+  .trophy-glance-table td {
+    padding: 9px 6px;
+    font-size: 0.78rem;
+  }
+
+  .trophy-glance-table th:first-child,
+  .trophy-glance-table td:first-child {
+    width: 42px;
+  }
+}
+
 /* ------------------------------------------------------------------ */
 /* Spotlight (hero + player of the lobby)                             */
 /* ------------------------------------------------------------------ */
