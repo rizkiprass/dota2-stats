@@ -882,9 +882,11 @@ html {
   width: 64px;
 }
 
-.trophy-glance-player {
-  overflow: hidden;
-  text-overflow: ellipsis;
+.trophy-glance-table td.trophy-glance-player {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  white-space: normal;
 }
 
 .trophy-glance-total {

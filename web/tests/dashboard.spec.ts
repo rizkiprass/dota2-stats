@@ -161,6 +161,35 @@ test("homepage trophy leaders keeps its full-case link when there are no medals"
   await expect(card.getByRole("link", { name: "View full trophy case" })).toHaveAttribute("href", "/trophy-case");
 });
 
+test("mobile trophy leaders keeps long player names readable", async ({ page }) => {
+  const playerName = "A Very Long Player Name That Should Remain Readable";
+  let playerId = "";
+  await page.route("**/stats.json", async (route) => {
+    const response = await route.fetch();
+    const stats = await response.json();
+    const ids = Object.keys(stats.players);
+    playerId = ids[0];
+    const fields = ["best_win_streak", "best_win_assists", "best_deathless_victory", "best_slayer", "best_farm_machine", "best_golden_hoard", "best_healer", "best_disabler"];
+    for (const player of Object.values(stats.players) as Array<Record<string, number>>) {
+      for (const field of fields) player[field] = 0;
+    }
+    stats.players[playerId].player_name = playerName;
+    stats.players[playerId].best_win_streak = 9;
+    await route.fulfill({ response, json: stats });
+  });
+
+  await page.setViewportSize(MOBILE);
+  await gotoDashboard(page);
+  await expect.poll(() => playerId).not.toBe("");
+  const playerCell = page.locator(`.trophy-glance-player a[href="/player/${playerId}"]`).locator("..");
+  await expect(playerCell).toContainText(playerName);
+  const dimensions = await playerCell.evaluate((element) => ({
+    clientWidth: element.clientWidth,
+    scrollWidth: element.scrollWidth,
+  }));
+  expect(dimensions.scrollWidth, "the name should wrap rather than be clipped").toBeLessThanOrEqual(dimensions.clientWidth);
+});
+
 test("combined win rate card ranks eligible players and sorts without changing the leader", async ({ page }) => {
   await page.route("**/stats.json", async (route) => {
     const response = await route.fetch();
